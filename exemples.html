@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exemples — La pension d'invalidité · TMK Performances</title>
+<style>
+  :root{--prune:#8C1E70;--prune-dark:#5E1349;--prune-light:#F4E6EE;--gris:#3C3C3C;
+    --accent:#C77BAA;--gris-moyen:#8A7A85;--trame:#E8DCE5;--fond:#FAF6F8;--blanc:#fff;--warn:#B5852A;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:var(--fond);color:var(--gris);line-height:1.55}
+  .wrap{max-width:820px;margin:0 auto;padding:0 18px 60px}
+  header{background:var(--prune-dark);color:#fff;padding:26px 0 22px;margin-bottom:22px}
+  header .wrap{padding-bottom:0}
+  .brand{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  header h1{margin:.25rem 0 .35rem;font-size:1.5rem}
+  header p{margin:0;color:#EBD9E4;font-size:.95rem}
+  .badge{display:inline-flex;align-items:center;gap:.5em;margin-top:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:5px 13px;font-size:.8rem}
+  .badge .dot{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+  .badge.live .dot{background:#7ED6A5}
+  .intro{background:var(--blanc);border:1px solid var(--trame);border-radius:12px;padding:18px 20px;margin-bottom:20px;font-size:.92rem}
+  .intro b{color:var(--prune-dark)}
+  .steps-formula{background:var(--prune-light);border-radius:8px;padding:12px 14px;margin-top:10px;font-size:.9rem}
+  .steps-formula div{margin:3px 0}
+  .ex{background:var(--blanc);border:1px solid var(--trame);border-radius:14px;padding:0;margin-bottom:20px;overflow:hidden;box-shadow:0 1px 3px rgba(94,19,73,.06)}
+  .ex-head{background:var(--prune);color:#fff;padding:12px 20px;font-weight:700;font-size:1rem;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .ex-head .cat{background:rgba(255,255,255,.2);border-radius:16px;padding:3px 11px;font-size:.78rem;font-weight:600}
+  .ex-body{padding:18px 20px}
+  .given{font-size:.9rem;color:var(--gris);margin-bottom:14px}
+  .given b{color:var(--prune-dark)}
+  .calc{border-left:3px solid var(--accent);padding:4px 0 4px 14px;margin:12px 0}
+  .calc .line{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:.9rem;font-variant-numeric:tabular-nums;border-bottom:1px dashed #EEDFE9}
+  .calc .line:last-child{border-bottom:none}
+  .calc .line .lbl{color:var(--gris-moyen)}
+  .calc .line .val{font-weight:600;color:var(--gris);text-align:right}
+  .result-box{background:var(--prune-light);border-radius:10px;padding:14px 16px;margin-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .result-box .big{font-size:1.5rem;font-weight:800;color:var(--prune-dark)}
+  .result-box .lbl{font-size:.85rem;color:var(--gris-moyen)}
+  .flag{display:inline-block;background:#FBF3E2;color:#6b5111;border-radius:6px;padding:2px 8px;font-size:.78rem;font-weight:600;margin-top:8px}
+  footer{color:var(--gris-moyen);font-size:.78rem;text-align:center;margin-top:26px;line-height:1.5}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand">TMK Performances · CQP Prévoyance · Module 2</div>
+  <h1>Exemples — La pension d'invalidité</h1>
+  <p>Trois cas types entièrement calculés, avec les valeurs en vigueur.</p>
+  <div id="srcBadge" class="badge"><span class="dot"></span><span id="srcText">Chargement des paramètres…</span></div>
+</div></header>
+
+<div class="wrap">
+  <div class="intro">
+    La pension se calcule en trois temps : <b>1)</b> le salaire annuel moyen (SAM) des 10 meilleures années,
+    chaque salaire plafonné au PASS ; <b>2)</b> un taux selon la catégorie ; <b>3)</b> un encadrement par un
+    minimum et un maximum. En catégorie 3 s'ajoute la majoration pour tierce personne (MTP).
+    <div class="steps-formula" id="formulaBox"></div>
+  </div>
+
+  <div id="examples"></div>
+
+  <footer>
+    TMK Performances — Organisme de formation certifié Qualiopi.<br>
+    Montants issus de la table <code>parametres_prevoyance</code> (Supabase), actualisés à chaque revalorisation.
+    Exemples pédagogiques — ne se substituent pas au décompte de la CPAM.
+  </footer>
+</div>
+
+<script>
+const SUPABASE_URL="https://ibkvyjlglwufxvzxnysa.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_xUfZHSOHf4TnBRRyzU_qJA_TcXIMSKX";
+const DEFAULTS={pass:48060,inv_taux_cat1:0.30,inv_taux_cat2:0.50,inv_sam_annees:10,
+  inv_pension_min:338.31,inv_pension_max_cat1:1201.50,inv_pension_max_cat2:2002.50,
+  inv_mtp:1298.44,inv_mtp_taux:0.40,inv_cat3_min:1636.75,inv_cat3_max:3300.94};
+let P=Object.assign({},DEFAULTS); let DATE_EFFET=null;
+
+const eur=n=>(Math.round(n*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+const fmtDate=d=>{const[y,m,j]=d.split('-');return j+"/"+m+"/"+y;};
+
+async function load(){
+  const txt=document.getElementById('srcText'),badge=document.getElementById('srcBadge');
+  try{
+    const url=SUPABASE_URL+"/rest/v1/parametres_prevoyance?select=cle,valeur,date_effet&apikey="+encodeURIComponent(SUPABASE_ANON_KEY);
+    const r=await fetch(url); if(!r.ok) throw 0;
+    const rows=await r.json();
+    rows.forEach(o=>{P[o.cle]=Number(o.valeur); if(o.date_effet&&(!DATE_EFFET||o.date_effet>DATE_EFFET))DATE_EFFET=o.date_effet;});
+    badge.classList.add('live');
+    txt.textContent="Valeurs à jour depuis Supabase"+(DATE_EFFET?" · effet au "+fmtDate(DATE_EFFET):"");
+  }catch(e){ txt.textContent="Valeurs par défaut — Supabase non connecté"; }
+  render();
+}
+
+// coeur du calcul (mêmes règles que le cours)
+function pension(samAnnuel,cat){
+  const samCapped=samAnnuel>P.pass;
+  const sam=Math.min(samAnnuel,P.pass);
+  const taux=cat===1?P.inv_taux_cat1:P.inv_taux_cat2;
+  const maxi=cat===1?P.inv_pension_max_cat1:P.inv_pension_max_cat2;
+  let brut=(sam*taux)/12;
+  const capMax=brut>maxi, capMin=brut<P.inv_pension_min;
+  const mensuel=Math.min(Math.max(brut,P.inv_pension_min),maxi);
+  let mtp=0,mtpForfait=false;
+  if(cat===3){ const q=mensuel*P.inv_mtp_taux; mtp=Math.max(q,P.inv_mtp); mtpForfait=P.inv_mtp>=q; }
+  return {sam,samCapped,taux,brut,mensuel,maxi,capMax,capMin,mtp,mtpForfait,total:mensuel+mtp};
+}
+
+const CASES=[
+  {n:1,cat:1,sam:30000,titre:"Invalide capable de travailler à temps partiel"},
+  {n:2,cat:2,sam:54000,titre:"Salaire élevé — effet du plafond"},
+  {n:3,cat:3,sam:40000,titre:"Besoin d'une tierce personne"},
+];
+
+function render(){
+  document.getElementById('formulaBox').innerHTML=
+    `<div><b>Cat. 1</b> : pension mensuelle = 30 % × SAM ÷ 12, bornée entre ${eur(P.inv_pension_min)} et ${eur(P.inv_pension_max_cat1)}</div>
+     <div><b>Cat. 2</b> : pension mensuelle = 50 % × SAM ÷ 12, bornée entre ${eur(P.inv_pension_min)} et ${eur(P.inv_pension_max_cat2)}</div>
+     <div><b>Cat. 3</b> : pension de cat. 2 + MTP (40 % de la pension, minimum ${eur(P.inv_mtp)})</div>
+     <div style="color:var(--gris-moyen);margin-top:4px">PASS annuel retenu pour plafonner le SAM : ${eur(P.pass)}</div>`;
+
+  document.getElementById('examples').innerHTML=CASES.map(c=>{
+    const r=pension(c.sam,c.cat);
+    let lines=`
+      <div class="line"><span class="lbl">SAM retenu (plafonné au PASS)</span><span class="val">${eur(r.sam)}${r.samCapped?' (plafonné)':''}</span></div>
+      <div class="line"><span class="lbl">Pension annuelle = ${(r.taux*100).toFixed(0)} % × SAM</span><span class="val">${eur(r.sam*r.taux)}</span></div>
+      <div class="line"><span class="lbl">Pension mensuelle brute = ÷ 12</span><span class="val">${eur(r.brut)}</span></div>`;
+    if(r.capMax) lines+=`<div class="line"><span class="lbl">Plafonnée au maximum</span><span class="val">${eur(r.maxi)}</span></div>`;
+    if(r.capMin) lines+=`<div class="line"><span class="lbl">Relevée au minimum</span><span class="val">${eur(P.inv_pension_min)}</span></div>`;
+    if(c.cat===3) lines+=`<div class="line"><span class="lbl">+ MTP ${r.mtpForfait?'(forfait minimum)':'(40 % de la pension)'}</span><span class="val">${eur(r.mtp)}</span></div>`;
+    const flags=[];
+    if(r.samCapped) flags.push("SAM plafonné au PASS");
+    if(r.capMax) flags.push("Pension au maximum de la catégorie");
+    if(r.capMin) flags.push("Pension relevée au minimum");
+    return `<div class="ex">
+      <div class="ex-head"><span>Exemple ${c.n} — ${c.titre}</span><span class="cat">Catégorie ${c.cat}</span></div>
+      <div class="ex-body">
+        <div class="given">Données : salaire annuel moyen (SAM) = <b>${eur(c.sam)}</b> · invalidité de <b>catégorie ${c.cat}</b>.</div>
+        <div class="calc">${lines}</div>
+        <div class="result-box"><span class="lbl">Pension mensuelle ${c.cat===3?'(MTP incluse)':''}</span><span class="big">${eur(r.total)}</span></div>
+        ${flags.map(f=>`<span class="flag">${f}</span>`).join(' ')}
+      </div></div>`;
+  }).join('');
+}
+load();
+</script>
+</body>
+</html>
